@@ -101,6 +101,20 @@ class InputItem(BaseModel):
     note: str | None = None
 
 
+class ActualResult(BaseModel):
+    """The real outcome of this exact match, for a retrospective simulation only."""
+
+    match_id: int
+    date: str
+    venue: str
+    winner: str
+    team1_won: bool
+    result: Literal["runs", "wickets", "tie"] | None = None
+    result_margin: float | None = None
+    method: str | None = Field(default=None, description="'D/L' when Duckworth-Lewis decided the result")
+    super_over: bool = False
+
+
 class Prediction(BaseModel):
     mode: Literal["pre-match", "live"]
     team1: str
@@ -119,6 +133,9 @@ class Prediction(BaseModel):
     state: LiveState | None = None
     inputs: list[InputItem] = Field(default_factory=list,
                                     description="Key model inputs (from matches before history_before)")
+    actual_result: ActualResult | None = Field(
+        default=None, description="Real outcome of this exact match, when match_date pins down a "
+                                  "decided match in the data and this is a retrospective simulation")
 
 
 MAX_BATCH_ROWS = 200

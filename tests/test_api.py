@@ -12,6 +12,7 @@ with warnings.catch_warnings():
 
 from app.backend.main import create_app, parse_batch, to_csv
 from app.backend.store import JsonlLog
+from src.data.results import ActualResult, MatchResults
 from tests.test_predictor import build_test_release
 
 
@@ -392,6 +393,44 @@ def test_batch_score_without_innings_says_innings_is_missing(setup):
     out = client.post("/api/v1/predict-batch", json={"csv": batch_csv(matches, row)}).json()
     error = out["results"][-1]["error"]
     assert error.startswith("INVALID_REQUEST") and "innings" in error and "extra" not in error.lower()
+
+
+def test_retrospective_prediction_includes_the_actual_result(setup):
+    client, matches, _ = setup
+    m = matches.iloc[-1]
+    key = (f"{m.date:%Y-%m-%d}", frozenset((m.team1, m.team2)))
+    actual = ActualResult(match_id=int(m.match_id), date=key[0], season=int(m.season), team1=m.team1,
+                          team2=m.team2, venue=m.venue, winner=m.team1, result="wickets",
+                          result_margin=5.0, method=None, super_over=False)
+    before = client.app.state.match_results
+    client.app.state.match_results = MatchResults(_by_key={key: actual})
+    try:
+        out = client.post("/api/v1/predict", json=body_for(m)).json()
+        assert out["retrospective"] is True
+        assert out["actual_result"] == {
+            "match_id": actual.match_id, "date": actual.date, "venue": actual.venue,
+            "winner": m.team1, "team1_won": True, "result": "wickets",
+            "result_margin": 5.0, "method": None, "super_over": False,
+        }
+    finally:
+        client.app.state.match_results = before
+
+
+def test_no_match_date_means_no_actual_result_even_if_retrospective(setup):
+    client, matches, _ = setup
+    m = matches.iloc[-1]
+    body = body_for(m)
+    del body["match_date"]
+    out = client.post("/api/v1/predict", json=body).json()
+    assert out["retrospective"] is True
+    assert out["actual_result"] is None
+
+
+def test_unmatched_date_means_no_actual_result(setup):
+    client, matches, _ = setup
+    out = client.post("/api/v1/predict", json=body_for(matches.iloc[-1])).json()
+    assert out["retrospective"] is True
+    assert out["actual_result"] is None  # the synthetic release has no match_results.csv
 
 
 def test_null_log_and_open_log_settings(tmp_path, monkeypatch):

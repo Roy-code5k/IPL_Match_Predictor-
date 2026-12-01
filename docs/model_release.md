@@ -55,6 +55,8 @@ A scenario whose feature cutoff falls on or before the release's training cutoff
 
 Every prediction now includes `history_before` (the historical feature cutoff), `model_trained_through` (the last date used to train the fitted model), and `retrospective` (true when the feature cutoff is on or before the training cutoff). The app labels retrospective results in both prediction modes and in batch results; batch and log CSVs include these fields too. Older log entries leave the new fields blank because that context was not recorded.
 
+When a retrospective prediction's `match_date` pins down an exact decided match (date + both teams), the response also includes `actual_result`: the real winner, margin, and whether D/L or a super over decided it, looked up from the committed `models/release-<version>/match_results.csv` table (`src/data/results.py`), never used as a model input. Without an exact `match_date` match, `actual_result` is `null` rather than guessed.
+
 ```python
 from src.models.predictor import Predictor
 

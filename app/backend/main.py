@@ -38,6 +38,7 @@ from pydantic import ValidationError
 from app.backend import schemas
 from app.backend.store import PredictionLog, open_log
 from src.data import mappings
+from src.data.results import ActualResult, MatchResults
 from src.models.predictor import Predictor, ReleaseError
 from src.models.release import RELEASE_DIR
 
@@ -120,6 +121,11 @@ def create_app(release_dir: Path | None = None, prediction_log: PredictionLog | 
             app.state.predictor, app.state.season_teams = None, {}
             app.state.load_error = str(exc)
             log.error("Model release not loaded: %s", exc)
+        try:
+            app.state.match_results = MatchResults.load(release_dir / "match_results.csv")
+        except OSError as exc:
+            app.state.match_results = None
+            log.warning("Match results table not loaded (actual results will be omitted): %s", exc)
         yield
 
     app = FastAPI(title="IPL Match Winner Prediction API", version="1.1.0", lifespan=lifespan,
@@ -196,8 +202,15 @@ def create_app(release_dir: Path | None = None, prediction_log: PredictionLog | 
                 raise ApiError(400, "TEAM_NOT_IN_SEASON", f"{name} did not play in {when}.")
         mappings.normalize_venue(body.venue)
 
-    def to_response(result: dict) -> schemas.Prediction:
+    def to_response(result: dict, actual: ActualResult | None = None) -> schemas.Prediction:
         t1, t2 = result["team1"], result["team2"]
+        actual_result = None
+        if actual is not None:
+            actual_result = schemas.ActualResult(
+                match_id=actual.match_id, date=actual.date, venue=actual.venue, winner=actual.winner,
+                team1_won=actual.winner == t1, result=actual.result, result_margin=actual.result_margin,
+                method=actual.method, super_over=actual.super_over,
+            )
         return schemas.Prediction(
             mode=result["mode"], team1=t1, team2=t2,
             team1_probability=round(result["probabilities"][t1], 4),
@@ -209,6 +222,7 @@ def create_app(release_dir: Path | None = None, prediction_log: PredictionLog | 
             batting_first=result.get("batting_first"),
             state=schemas.LiveState(**result["state"]) if "state" in result else None,
             inputs=[schemas.InputItem(**item) for item in result.get("inputs", [])],
+            actual_result=actual_result,
         )
 
     def run(request: Request, body: schemas.MatchSetup) -> schemas.Prediction:
@@ -230,7 +244,12 @@ def create_app(release_dir: Path | None = None, prediction_log: PredictionLog | 
             raise
         except ValueError as exc:
             raise ApiError(400, "INVALID_MATCH_STATE" if live else "INVALID_INPUT", str(exc)) from None
-        return to_response(result)
+        actual = None
+        if result["retrospective"] and body.match_date is not None:
+            table = request.app.state.match_results
+            if table is not None:
+                actual = table.find(match_date=body.match_date.isoformat(), team1=body.team1, team2=body.team2)
+        return to_response(result, actual)
 
     def record(request: Request, endpoint: str, inputs: dict, started: float,
                prediction: schemas.Prediction | None = None, error_code: str | None = None,

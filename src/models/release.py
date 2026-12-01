@@ -49,6 +49,11 @@ FIGURE_PATH = ROOT / "reports" / "figures" / "09_accuracy_by_moment.png"
 
 HISTORY_COLUMNS = ["match_id", "date", "season", "team1", "team2", "venue",
                    "toss_winner", "toss_decision", "winner", "is_playoff"]
+# The real scorecard outcome of every decided match (src.data.results), separate from
+# the feature-building history above: used only to show the actual result next to a
+# retrospective simulation, never as a model input.
+RESULT_COLUMNS = ["match_id", "date", "season", "team1", "team2", "venue", "winner",
+                  "result", "result_margin", "method", "super_over", "is_playoff"]
 PACKAGES = ["pandas", "numpy", "scikit-learn", "xgboost", "joblib"]
 PREMATCH_LABEL = "Pre-match, after the toss"
 
@@ -266,6 +271,7 @@ def build_release(matches: pd.DataFrame, features: pd.DataFrame, states: pd.Data
     files["history.csv"] = _write_csv(matches[HISTORY_COLUMNS], RELEASE_DIR / "history.csv")
     totals = lf.totals_table(matches, deliveries, lf.full_length_ids())
     files["first_innings_totals.csv"] = _write_csv(totals, RELEASE_DIR / "first_innings_totals.csv")
+    files["match_results.csv"] = _write_csv(matches[RESULT_COLUMNS], RELEASE_DIR / "match_results.csv")
 
     inner = pre_model.model if isinstance(pre_model, pm.Symmetric) else pre_model
     metadata = {

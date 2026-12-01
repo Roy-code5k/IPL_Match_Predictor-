@@ -237,6 +237,27 @@ function ModelInputs({ result }) {
   )
 }
 
+function actualResultText(actual) {
+  if (actual.result === 'tie') return `Tied — ${actual.winner} won the Super Over.`
+  const margin = actual.result_margin
+  const unit = actual.result === 'wickets' ? 'wicket' : 'run'
+  const plural = margin === 1 ? '' : 's'
+  const dl = actual.method === 'D/L' ? ' (Duckworth-Lewis method)' : ''
+  return `${actual.winner} won by ${Math.round(margin)} ${unit}${plural}${dl}.`
+}
+
+function ActualResult({ actual }) {
+  return (
+    <div className="result-alert result-actual">
+      <span className="alert-icon" aria-hidden="true">✓</span>
+      <div>
+        <strong>What actually happened</strong>
+        <p>{actualResultText(actual)} {actual.venue}, {actual.date}.</p>
+      </div>
+    </div>
+  )
+}
+
 function ResultView({ result, stale }) {
   return (
     <>
@@ -260,6 +281,7 @@ function ResultView({ result, stale }) {
         {' '}This is an estimate, not a guarantee.
       </p>
       {stale && <p className="result-stale">Inputs changed since this prediction. Predict again to update it.</p>}
+      {result.actual_result && <ActualResult actual={result.actual_result} />}
     </>
   )
 }

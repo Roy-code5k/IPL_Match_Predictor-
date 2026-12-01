@@ -191,6 +191,8 @@ a { color: inherit; }
 .result-state { margin: 4px 0 0; text-align: center; color: var(--muted); font: 12px 'JetBrains Mono', Consolas, monospace; }
 .result-alert-close { background: rgba(242, 173, 33, 0.12); border-color: rgba(242, 173, 33, 0.5); }
 .result-alert-close strong { color: var(--gold); }.result-alert-close .alert-icon { background: var(--gold); color: #171b21; }
+.result-actual { background: rgba(34, 211, 165, 0.1); border-color: rgba(34, 211, 165, 0.4); margin-top: 14px; }
+.result-actual strong { color: var(--green); }.result-actual .alert-icon { background: var(--green); color: #061510; }
 .request-id { font-family: 'JetBrains Mono', Consolas, monospace; color: var(--muted); }
 .result-stale { margin: 8px 0 0; padding: 8px 10px; color: var(--ink); background: rgba(242, 173, 33, 0.1); border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; font-size: 12px; }
 .taskbar-state.taskbar-offline { color: var(--red); }
